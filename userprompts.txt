@@ -142,3 +142,41 @@ read somestuffs.txt from yesterday as well as the new part of userprompts.txt an
 
 # 2026-11-11 00:07:40.997
 i love all the new c hanges. does the save mine as target button let you actually save it as a file somehow? there should be an upload button for the viewer so you can upload something if you want as well. can you make it so that there shows somehow like some sort of visual between how your vowel sound lies in accordance to the like vowel chart layout or whatever that unlabeled thing is that like shows the lines from men to women? like i love them and they are useful, it's just very cluttered kinda. i like the current visual as an option but more options would be good. can you also add more of the ideas? you also said that the hand labeled dataset was like 97% accurate on something and mine was only like 45% accurate on that thing. we should get our numbers up! and there are more datasets!
+
+# 2026-11-17 09:38:58.616
+what does same mean in ideas.md? can you implement new ideas and compile a list of changes since last tuesday afternoon?
+
+# 2026-11-17 09:44:41.907
+remove the private conversation from git history. idk why logs should be committed.
+can you compile an actual document that shows the changes since last tuesday?
+can you implement the accent detection idea?
+
+# 2026-11-17 10:05:47.891
+use databases to test accent detection and compile a report on the results
+
+# 2026-11-17 10:31:18.123
+what math is it using for accent detection
+is it capable of making like a GMM from the data so it can be used for future categorization
+it only has like an hour to have the data and report ready before i need to report it
+
+# 2026-11-17 10:35:44.605
+it shouldn't rely on language, that's a pretty big issue. it should be capable of determining accents speaking like all english or something. otherwise it'll just learn to identify the language instead of the accent i'd think.
+
+yes. stop waiting for my approval, i'm multitasking and when you do that it takes me 7 minutes to get back to you, wasting my precious time.
+
+# 2026-11-17 10:57:45.050
+so you're running a test that should be done within 45 minutes? don't just leave it in a failed state, make it work
+
+"nothing failed" you say with a "why it failed" header
+
+# 2026-11-17 10:59:12.959
+ok then what can we use to find an accent signal
+
+# 2026-11-17 11:00:03.206
+the vowel and consonant lengths produced no valuable data?
+
+# 2026-11-17 11:02:41.167
+ok then measure both. measure all of the datas. we have a lot of data, right? test them all and see if any of them product signal.
+
+# 2026-11-17 11:12:00.180
+so you're testing formants, syllable rate, syllable-interval variability (???), rhythm (nPVI) (???), word duration per syllable, pause length (idk if that one is cheating or not?), per-vowel time to next syllable, and formant shapes?

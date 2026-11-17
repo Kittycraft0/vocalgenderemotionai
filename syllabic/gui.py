@@ -30,6 +30,9 @@ import bisect
 import html
 import os
 import queue
+import subprocess
+import sys
+import tempfile
 import time
 from datetime import datetime
 
@@ -244,6 +247,8 @@ class LiveWindow(QtWidgets.QMainWindow):
         self._scope_drawn = 0.0
         self.version = 0                     # bumped whenever words, labels or formants change
         self.hover_scene = None
+        self.jobs = []      # background target builds: (process, name, file, log)
+        self._tx_t = None   # time of the transcript phrase under the mouse, shown on the timeline
         self.play = None                     # (t0, t1, wall-clock start) of what is playing
         self.note = ("", 0.0)                # a short message in the status row, and until when
         self.cursor_out = 0
@@ -255,6 +260,8 @@ class LiveWindow(QtWidgets.QMainWindow):
         self.target_box.addItem("(no target)", None)
         for key, name in vowelspace.list_targets():
             self.target_box.addItem(name, key)
+        for lam in (0.7, 1.2):   # along the men→women line: 0 = men's average, 1 = women's; 1.2 goes past women
+            self.target_box.addItem(f"men→women at {lam:.0%} (needs a men→women reference)", ("mw", lam))
         if target_key:
             idx = self.target_box.findData(target_key)
             if idx < 0:
@@ -396,6 +403,7 @@ class LiveWindow(QtWidgets.QMainWindow):
         self.transcript.setStyleSheet("font-size:13pt;")
         self.transcript.setOpenLinks(False)
         self.transcript.anchorClicked.connect(self._transcript_link)
+        self.transcript.highlighted.connect(self._transcript_hover)
         lv.addWidget(self.transcript, 2)
         self.scores = QtWidgets.QLabel()
         self.scores.setTextFormat(QtCore.Qt.TextFormat.RichText)
@@ -417,6 +425,9 @@ class LiveWindow(QtWidgets.QMainWindow):
         ctl.addWidget(self._button("Save mine as target", self.save_as_target,
                                    "Save the vowels the chart shows now (the whole session, or only what the "
                                    "timeline shows) as a target, to compare a later session with"))
+        ctl.addWidget(self._button("Target from file…", self.make_target_from_file,
+                                   "Build a target from a recording of the voice you want (runs in the background; "
+                                   "Whisper processes the whole file, so it takes a while)"))
         self.reset_btn = self._button("Reset my vowels", self.reset_space)
         ctl.addWidget(self.reset_btn)
         rv.addLayout(ctl)
@@ -596,12 +607,36 @@ class LiveWindow(QtWidgets.QMainWindow):
     def _target_changed(self):
         key = self.target_box.currentData()
         try:
-            self.target = vowelspace.load_target(key) if key else None
+            if isinstance(key, tuple):          # ("mw", λ): a point along men→women
+                self.target = self._interp_target(key[1])
+            else:
+                self.target = vowelspace.load_target(key) if key else None
         except Exception as e:
             self.target = None
             self._note(f"Could not load target: {e}")
         self.dirty_words = True
         self.vc_fit = True
+
+    def _interp_target(self, lam):
+        """Per vowel, the formant at λ along men→women in log space (λ=0 men, 1 women), as a target."""
+        pair = self.gender_box.currentData()
+        if not pair:
+            raise ValueError("pick a men→women reference in the box next to Axes first")
+        men, women = (vowelspace.load_target(k) for k in pair)
+        out = {}
+        for v, m in men["vowels"].items():
+            w = women["vowels"].get(v)
+            if not w:
+                continue
+            row = {"n": 0, "sd": [0.0, 0.0, 0.0, 0.0]}
+            for f in ("F1", "F2", "F3", "F4"):
+                a, b = float(m.get(f, 0)), float(w.get(f, 0))
+                row[f] = float(np.exp(np.log(a) + lam * (np.log(b) - np.log(a)))) if a > 0 and b > 0 else 0.0
+            out[v] = row
+        if not out:
+            raise ValueError("the men and women references share no vowels")
+        return {"name": f"men→women at {lam:.0%}", "source": f"interpolated between {men.get('name')} and "
+                f"{women.get('name')}", "vowels": out}
 
     def _gender_changed(self):
         pair = self.gender_box.currentData()
@@ -611,8 +646,48 @@ class LiveWindow(QtWidgets.QMainWindow):
             self.gender = None
             self._note(f"Could not load the men/women references: {e}")
         self.mw_info.setVisible(self.gender is not None)
+        if isinstance(self.target_box.currentData(), tuple):
+            self._target_changed()              # a men→women target follows the chosen references
         self.dirty_words = True
         self.vc_fit = True
+
+    def make_target_from_file(self):
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Recording to make a target from", os.getcwd(),
+            "Audio (*.wav *.flac *.mp3 *.m4a *.ogg);;All files (*)")
+        if not path:
+            return
+        name, ok = QtWidgets.QInputDialog.getText(self, "Make a target from a recording",
+                                                  "Name for this target:", text=os.path.splitext(os.path.basename(path))[0])
+        if not ok or not name.strip():
+            return
+        name = name.strip()
+        fn = "".join(c if c.isalnum() or c in "-_ " else "_" for c in name).strip().replace(" ", "_") or "target"
+        out = os.path.join(vowelspace.USER_TARGET_DIR, fn + ".json")   # same name make_target uses
+        main = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "main14livesyllables.py")
+        cmd = list(self.open_cmd) if self.open_cmd else [sys.executable, main]
+        log = os.path.join(tempfile.gettempdir(), f"main14_target_{datetime.now():%Y%m%d_%H%M%S}.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            proc = subprocess.Popen(cmd + ["--make-target", path, "--name", name], stdout=fh,
+                                    stderr=subprocess.STDOUT)
+        self.jobs.append((proc, name, out, log))
+        self._note(f"Making target '{name}' in the background (Whisper runs on the whole file, so this can take a "
+                   "while). It is selected when done.", 15)
+
+    def _check_jobs(self):
+        for job in list(self.jobs):
+            proc, name, out, log = job
+            rc = proc.poll()
+            if rc is None:
+                continue
+            self.jobs.remove(job)
+            if rc == 0 and os.path.exists(out):
+                if self.target_box.findData(out) < 0:
+                    self.target_box.addItem(name, out)
+                self.target_box.setCurrentIndex(self.target_box.findData(out))
+                self._note(f"Target '{name}' is ready and selected.", 10)
+            else:
+                self._note(f"Making target '{name}' failed (exit {rc}). Details: {log}", 30)
 
     def _scope_changed(self):
         self._scope_key = None
@@ -645,6 +720,7 @@ class LiveWindow(QtWidgets.QMainWindow):
         try:
             self.source.pump(self.p)
             self.p.poll()
+            self._check_jobs()
             self._draw_timeline()
             self._draw_hover()
             self._draw_play()
@@ -863,9 +939,9 @@ class LiveWindow(QtWidgets.QMainWindow):
     def _mouse_time(self):
         """Seconds under the mouse if it is over the timeline's plot area, else None."""
         pos, vb = self.hover_scene, self._tl_vb()
-        if pos is None or not self.tl.underMouse() or not vb.sceneBoundingRect().contains(pos):
-            return None
-        return float(vb.mapSceneToView(pos).x())
+        if pos is not None and self.tl.underMouse() and vb.sceneBoundingRect().contains(pos):
+            return float(vb.mapSceneToView(pos).x())
+        return self._tx_t   # pointing at a phrase's time in the transcript shows that moment here too
 
     def _show_hover_hint(self):
         self.hover_info.setText(f"<span style='color:{self.T['muted']}'>Point at the timeline to see what was said "
@@ -964,6 +1040,13 @@ class LiveWindow(QtWidgets.QMainWindow):
         if vb.sceneBoundingRect().contains(ev.scenePos()):
             self.jump_to(float(vb.mapSceneToView(ev.scenePos()).x()))
 
+    def _transcript_hover(self, url):
+        s = url.toString() if url is not None else ""
+        try:
+            self._tx_t = float(s.split(":", 1)[1]) if s.startswith("t:") else None
+        except ValueError:
+            self._tx_t = None
+
     def _transcript_link(self, url):
         try:
             self.jump_to(float(url.toString().split(":", 1)[1]))
@@ -1037,7 +1120,6 @@ class LiveWindow(QtWidgets.QMainWindow):
             self, "Open a recording, or any file in a saved session's folder", os.path.dirname(self.p.save_dir or "")
             or os.getcwd(), "Audio or session files (*.wav *.flac *.mp3 *.m4a *.ogg *.json *.csv);;All files (*)")
         if path:
-            import subprocess
             subprocess.Popen(list(self.open_cmd) + ["--open", path, "--theme", self.theme])
             self._note(f"Opening {os.path.basename(path)} in a new window…")
 

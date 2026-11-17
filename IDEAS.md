@@ -12,10 +12,10 @@ Effort: **S** = an afternoon, **M** = a few days, **L** = a project.
 | Idea (source) | What exists now | Where |
 |---|---|---|
 | See the whole session and go back to analyse it (notes) | The timeline keeps the whole session (about 3 MB per hour). Drag or scroll it to go back. **Live ▶▶** or End follows the newest audio again, and so does dragging back to the right edge. | `syllabic/gui.py` |
-| The window should have memory when paused, like main11's file mode (notes) | Pause, then scroll anywhere in the session. The transcript then lists the phrases in view, and clicking a phrase's time jumps there. | same |
-| main11's red hover line (notes) | A dashed line follows the mouse. The row under the timeline shows the time, the word (with its IPA and ✓/✗), the syllable's F1–F4 and pitch, and why it is or isn't on the chart. The syllable is also ringed on the vowel chart. Clicking a word plays it, but only while paused or reviewing, so playback can't leak into the mic. **Play view** plays the visible stretch. | same |
+| The window should have memory when paused, like main11's file mode (notes) | Pause, then scroll anywhere in the session. The transcript then lists the phrases in view, and clicking a phrase's time jumps there. | `syllabic/gui.py` |
+| main11's red hover line (notes) | A dashed line follows the mouse. The row under the timeline shows the time, the word (with its IPA and ✓/✗), the syllable's F1–F4 and pitch, and why it is or isn't on the chart. The syllable is also ringed on the vowel chart. Clicking a word plays it, but only while paused or reviewing, so playback can't leak into the mic. **Play view** plays the visible stretch. | `syllabic/gui.py` |
 | Open an offline file and map it through Whisper and the graphs (notes) | `--open talk.wav` processes the file as fast as possible, with every phrase transcribed and the timeline filling as it goes, and saves it as a session. `--open <session folder>` re-opens a saved session with its saved words, no Whisper needed, at about 15–30x real time. There's also an **Open…** button. | `main14livesyllables.py` |
-| Load audio "like main11's headless mode" (notes) | Already existed: `--input file --headless` and `--reprocess`. Now there's `--open` too. | same |
+| Load audio "like main11's headless mode" (notes) | Already existed: `--input file --headless` and `--reprocess`. Now there's `--open` too. | `main14livesyllables.py` |
 | The chart looked "backwards" / "inverted"; F3 and F4 looked inversely related (demo) | F3/F4 and F2/F3 now use plain axes, where both grow up and right. Before, a voice with higher F3 *and* F4 moved up-left. F1/F2 keeps the IPA-chart layout, with the axis labels saying "higher to the LEFT / DOWNWARD". Untick **vowel-chart layout** for plain axes. | `gui.py` |
 | An extreme "eeee" ran off the chart: "F2 is getting so high that it's losing the range" (demo) | The chart grows when the live dot stays outside it for about 0.1 s. Implausible values, like a tracking error at F2 = 9000, don't count. | `gui.py` |
 | Gender as distance to the male and female templates; being "on the line between them" sounds natural and being off it sounds weird (demo) | **men→women** draws a per-vowel line from the men's average to the women's, gives your position along them (0% men, 100% women) and how far you sit to the side. It was validated on held-out speakers (see below). | `vowelspace.gender_position`, `gui.py` |
@@ -30,13 +30,22 @@ Effort: **S** = an afternoon, **M** = a few days, **L** = a project.
 * Per-vowel values scatter about ±25 points even for typical speakers.
 * So it describes your formants. It is not a verdict on how you are heard: pitch and voice quality matter as well (Hillenbrand & Clark 2009, *Atten. Percept. Psychophys.* 71:1150).
 
+## Done on 2026-11-17
+
+| Idea (item) | What exists now | Where |
+|---|---|---|
+| Make a target from a recording, in the window (1) | **Target from file…** asks for a recording and a name, runs `--make-target` in the background (Whisper processes the whole file, so it takes a while), and selects the new target when it's done. If it fails, the note gives the log path. | `syllabic/gui.py` |
+| Targets anywhere along men→women (2) | **men→women at 70%** and **at 120%** appear in the Target list. Each vowel's formants are interpolated in log space between the two references chosen in the men→women box (0% = men, 100% = women). Same caveat as men→women: they describe formants, not a verdict. | `syllabic/gui.py` (`_interp_target`) |
+| Accent comparison by vowel shape (15 step 5, 16) | `syllabic/accent.py`: each speaker's vowels are Lobanov z-scored (size removed), then compared with reference speakers on their shared vowels. A size change leaves the distance at 0. `benchmark/eval_accent.py` runs it on 7 ARCTIC speakers (4 US, Scottish, Canadian, Indian) with leave-one-out. It is not validated: one speaker per non-US accent. Not yet in the window. | `syllabic/accent.py`, `benchmark/eval_accent.py` |
+| Transcript ↔ timeline (5) | Pointing at a phrase's time in the transcript draws the line, the syllable ring on the chart and the info row, as if you'd pointed at the timeline. | `syllabic/gui.py` (`_transcript_hover`) |
+
 ## Next: small, clear value
 
-1. **Make a target from a recording, in the window** (demo: "upload an audio file and train your voice to it"). **S.** `--make-target` already exists on the command line. Add a button that runs it in a separate process and adds the result to the target list.
-2. **Targets anywhere along men→women** (demo: "go from a masculine one to a feminine one and then further"). **S.** Per vowel, the target's log formant = log men + λ·(log women − log men), so λ = 0.7 or 1.2 can be a target. Only show it with the spread caveat above.
+1. **[done 2026-11-17]** **Make a target from a recording, in the window** (demo: "upload an audio file and train your voice to it"). **S.** `--make-target` already exists on the command line. Add a button that runs it in a separate process and adds the result to the target list.
+2. **[done 2026-11-17]** **Targets anywhere along men→women** (demo: "go from a masculine one to a feminine one and then further"). **S.** Per vowel, the target's log formant = log men + λ·(log women − log men), so λ = 0.7 or 1.2 can be a target. Only show it with the spread caveat above.
 3. **Drill mode for held vowels** (demo, and your sessions are full of "eeee", "ba da da", "ooh"). **S–M.** Held vowels give no words, so Whisper can't label them and they never reach the chart. Add a "drilling: /i/" selector that labels the exercise phrases with that vowel and plots them as a separate layer, never mixed into your speech averages.
 4. **Diphthongs as arrows** (demo: the "I" sound /aɪ/ didn't show up). **M.** Measure /aɪ aʊ ɔɪ eɪ oʊ/ at 20% and 80% of the vowel and draw an arrow, which is how sociophonetic plots show them.
-5. **Point in the transcript ↔ point in the timeline.** **S.** Hovering a transcript word could put the same line on the timeline.
+5. **[done 2026-11-17]** **Point in the transcript ↔ point in the timeline.** **S.** Hovering a transcript word could put the same line on the timeline.
 6. **Faster `--open` for long sessions.** **M.** A 2-hour session takes 5–10 min because the window draws while it processes. Running the pipeline in a worker process (like Whisper) would get close to the 33x headless speed.
 7. **main11's live mode still forgets after 10 s.** **M.** Its file mode has the red playhead and whole-file view, but live mode rolls fixed-size arrays. Either give main11 growing histories plus a pause, or move its voice-weight and spectral-slope measures into main14 (see 12) and keep main11 for file analysis.
 
