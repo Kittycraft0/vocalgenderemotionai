@@ -44,11 +44,25 @@ def measure(spk, n):
     return {v: {**{k: m[k] for k in F}, "n": m["n"]} for v, m in tgt.items()}
 
 
+SAVE = os.path.join(PROJ, "benchmark_data", "arctic_long")
+
+
 def run(n):
+    """Each speaker is written to disk as soon as it is measured; a speaker already on disk is not re-measured."""
+    import json
+    os.makedirs(SAVE, exist_ok=True)
     means = {}
     for spk in ACCENT:
+        path = os.path.join(SAVE, f"{spk}_{n}.json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                means[spk] = json.load(f)
+            print(f"  {n} sentences, {spk}: loaded from disk", flush=True)
+            continue
         means[spk] = measure(spk, n)
-        print(f"  {n} sentences, {spk}: {sum(m['n'] for m in means[spk].values())} chart tokens", flush=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(means[spk], f, indent=1)
+        print(f"  {n} sentences, {spk}: {sum(m['n'] for m in means[spk].values())} chart tokens, saved", flush=True)
     return means
 
 
