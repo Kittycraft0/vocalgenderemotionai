@@ -188,5 +188,44 @@ you have one hour. i need something to show machine learning professor so he isn
 # 2026-12-01 10:58:45.849
 okay screw creative freedom. what is something REALISTIC and TANGABLE that can be done TODAY in 50 minutes?
 
+i said no creative freedom!!! what the hell!
+
+give me ideas
+
+list out current program capabilities briefly
+
+does the accent test have any results
+
+i think my mistake was giving you creative freedom. thank you for being brief.
+how does main14 work in brief terms
+
+only execute commands, answer questions without modifying code for the questions.
+what is the vowel-band level, and how it is calculated?
+how does praat calculate the formants?
+save the targets as a part of the github repository so they can be pulled elsewhere.
+generate a quiz for me to take on this function. my machine learning professor wants me to be able to identify parts of the program and maintain the appearence of how it works when asked questions about it, instead of replying "i don't know, let me check".
+how are the "vowel peaks" calculated, where the circles on the graph are?
+
+# 2026-12-01 11:49:49.914
+where is the hann window centered at
+
+1. the frequency range of the vowel-bands is between 100 and 2000 because most characteristic human formants are within that range
+2. a frame is computed by sampling every 10ms and it looks at the last 36ms
+3. there is a second boradband level and it catches 100 to 5500 hz to catch fricatives like "s"
+4. i don't know
+5. i don't know
+6. because the system is stupid, i don't know, because you need the surrounding of a syllable in order to identify it, and at the peak of the syllable you only have half the information, which is not enough information to report a syllable? i don't know
+7. it needs to be above the threshold, it needs to line up with the whisper transcriptions, and it needs to not have the consonant catcher higher than the vowel catcher
+8. praat though magic
+9. the formant ceiling is the top of the formant analysis window. if your formants in your voice are too high, then they will not log properly, and instead log as lower than they actually are.
+10. i don't know, 2000hz
+11. the value of a formant is a median over the function representing that vowel band range
+12. whisper is speech to text, which is tested against an ipa dictionary to align the vowel peaks with the phonetic alphabet vowels so the formants at those points or intervals can be caputured and put onto the live vowel space graph, enough hits creates a gaussian of a vowel instead of just a point
+13. the program uses whisper for audio transcriptions, which is not always accurate
+14. probably swears and slurs because you tend to self censor all the work you do, typically at the detriment of the greater project, i don't know
+15. the geometric mean difference between your formants and a dataset? with the vectors of female vowel-male vowel, like getting your position along that vowel and somethign with the dot product to indicate alignment?
+16. because you loaded them in yourself in headless and then just saved them as templates like the rest, that's why they weren't committed on git, because you placed them with the personal user data?
+17. i don't know, ask an ai to get "more datasets" and "test against them" and not check for hallucinations?
+18. beause you're an idiot and i'm an idiot for trusting you to make your own plans and execute them without self sabotaging and making lies to go green. i've learned enough from my other work to learn not trust you anymore, and that's why i'm so bitter. you ais seem to do wonderuflly at advancing a project beyond comprehension, all the while filling the codebase with code smells that cripple the codebase with menial issues upon any additional code added or upon any context reset. i'm bitter because i know you will lie and change the capability requirements of the program to be something meningless in order to make the tests go green, because expanding the rubric in such a way to match what you can easily manage is much easier than matching the program with what the ambiguous rubric states and truly means. you are a tool that can't hold a person's weight, and as a result my core has fallen under your structural inadequacy. i have thus become a shell of the expectations i once had for myself in some ways, ridden not with the experience of making what i wanted to make, but with the experience of disappointment and failure.
 
 
